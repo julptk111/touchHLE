@@ -22,7 +22,7 @@ use crate::libc::semaphore::{host_destroy_semaphore, sem_wait};
 use crate::mem::MutVoidPtr;
 use crate::objc::{
     autorelease, id, msg, msg_class, msg_send, msg_send_no_type_checking, nil, objc_classes,
-    retain, Class, ClassExports, NSZonePtr, ObjC, TrivialHostObject, SEL,
+    retain, Class, ClassExports, NSZonePtr, ObjC, TrivialHostObject, IMP, SEL,
 };
 
 pub const CLASSES: ClassExports = objc_classes! {
@@ -246,6 +246,20 @@ forUndefinedKey:(id)key { // NSString*
 }
 - (())didChangeValueForKey:(id)_key { // NSString *
     log_once!("TODO: NSObject didChangeValueForKey:");
+}
+
+- (IMP)methodForSelector:(SEL)selector {
+    let class = ObjC::read_isa(this, &env.mem);
+    if let Some(guest_imp) = env.objc.class_get_guest_imp(class, selector) {
+        return IMP::Guest(guest_imp);
+    }
+    // Host method: objc_msgSend has the same ABI as an IMP and dispatches
+    // using the _cmd argument, so it can stand in for it.
+    let msg_send_ptr = env
+        .dyld
+        .create_proc_address(&mut env.mem, &mut env.cpu, "_objc_msgSend")
+        .unwrap();
+    IMP::Guest(msg_send_ptr)
 }
 
 - (bool)respondsToSelector:(SEL)selector {

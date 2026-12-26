@@ -204,6 +204,27 @@ impl ObjC {
         }
     }
 
+    /// Get the guest IMP for a selector. Returns [None] if the first match in
+    /// the class chain is a host method, or if there is no such method.
+    pub fn class_get_guest_imp(&self, class: Class, sel: SEL) -> Option<GuestIMP> {
+        let mut class = class;
+        while class != nil {
+            let &ClassHostObject {
+                superclass,
+                ref methods,
+                ..
+            } = self.borrow(class);
+            if let Some(imp) = methods.get(&sel) {
+                return match imp {
+                    IMP::Guest(guest_imp) => Some(*guest_imp),
+                    IMP::Host(_) => None,
+                };
+            }
+            class = superclass;
+        }
+        None
+    }
+
     /// Variant of `class_has_method` which doesn't account for inheritance.
     pub fn class_has_uninherited_method(&self, class: Class, sel: SEL) -> bool {
         let ClassHostObject { methods, .. } = self.borrow(class);
