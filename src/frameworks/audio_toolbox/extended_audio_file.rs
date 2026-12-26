@@ -55,6 +55,7 @@ type ExtAudioFileRef = MutPtr<OpaqueExtAudioFile>;
 type ExtAudioFilePropertyID = u32;
 const kExtAudioFileProperty_FileDataFormat: ExtAudioFilePropertyID = fourcc(b"ffmt");
 const kExtAudioFileProperty_ClientDataFormat: ExtAudioFilePropertyID = fourcc(b"cfmt");
+const kExtAudioFileProperty_FileLengthFrames: ExtAudioFilePropertyID = fourcc(b"#frm");
 
 fn ExtAudioFileOpenURL(
     env: &mut Environment,
@@ -110,6 +111,22 @@ fn ExtAudioFileGetProperty(
     out_property_data: MutVoidPtr,
 ) -> OSStatus {
     return_if_null!(in_ext_audio_file);
+
+    if in_property_id == kExtAudioFileProperty_FileLengthFrames {
+        if env.mem.read(io_property_data_size) != guest_size_of::<i64>() {
+            return kAudioFileBadPropertySizeError;
+        }
+        let guest_audio_file = State::get(&mut env.framework_state).extended_audio_files
+            [&in_ext_audio_file]
+            .guest_audio_file;
+        let audio_file = &env.framework_state.audio_toolbox.audio_file.audio_files
+            [&guest_audio_file]
+            .audio_file;
+        let frames = audio_file.packet_count()
+            * u64::from(audio_file.audio_description().frames_per_packet);
+        env.mem.write(out_property_data.cast(), frames as i64);
+        return 0;
+    }
 
     let audio_file_property_id = match in_property_id {
         kExtAudioFileProperty_FileDataFormat => kAudioFilePropertyDataFormat,
