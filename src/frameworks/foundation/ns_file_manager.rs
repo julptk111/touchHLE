@@ -409,7 +409,7 @@ pub const CLASSES: ClassExports = objc_classes! {
 }
 
 - (id)fileSystemAttributesAtPath:(id)path {
-    msg![env; this attributesOfFileSystemForPath:path error:(MutPtr::null())]
+    msg![env; this attributesOfFileSystemForPath:path error:(MutPtr::<id>::null())]
 }
 
 - (id)attributesOfFileSystemForPath:(id)_path
