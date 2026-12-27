@@ -822,6 +822,44 @@ pub const CLASSES: ClassExports = objc_classes! {
     _ = env.mem.bytes_at_mut(buffer.cast(), len).write(tmp_vec.as_slice()).unwrap();
 }
 
+- (bool)getBytes:(MutPtr<u8>)buffer
+       maxLength:(NSUInteger)max_length
+      usedLength:(MutPtr<NSUInteger>)used_length
+        encoding:(NSStringEncoding)encoding
+         options:(NSUInteger)_options
+           range:(NSRange)range
+  remainingRange:(MutPtr<NSRange>)remaining_range {
+    let ranged: id = msg![env; this substringWithRange:range];
+    let string = to_rust_string(env, ranged);
+    let bytes: Vec<u8> = match encoding {
+        NSASCIIStringEncoding | NSMacOSRomanStringEncoding | NSISOLatin1StringEncoding => {
+            string.chars().map(|c| if (c as u32) < 128 { c as u8 } else { b'?' }).collect()
+        },
+        NSUTF8StringEncoding => string.as_bytes().to_vec(),
+        NSUTF16LittleEndianStringEncoding => {
+            string.encode_utf16().flat_map(u16::to_le_bytes).collect()
+        },
+        _ => unimplemented!("{}", encoding),
+    };
+    let to_copy = bytes.len().min(max_length as usize);
+    if to_copy > 0 {
+        _ = env.mem.bytes_at_mut(buffer, to_copy as GuestUSize)
+            .write(&bytes[..to_copy]).unwrap();
+    }
+    if !used_length.is_null() {
+        env.mem.write(used_length, to_copy as NSUInteger);
+    }
+    if !remaining_range.is_null() {
+        let remaining = if to_copy < bytes.len() {
+            NSRange { location: range.location, length: range.length }
+        } else {
+            NSRange { location: range.location + range.length, length: 0 }
+        };
+        env.mem.write(remaining_range, remaining);
+    }
+    to_copy == bytes.len()
+}
+
 - (ConstPtr<u8>)cStringUsingEncoding:(NSStringEncoding)encoding {
     // TODO: avoid copying
     let string = to_rust_string(env, this);
@@ -1400,6 +1438,16 @@ pub const CLASSES: ClassExports = objc_classes! {
     *env.objc.borrow_mut(this) = host_object;
 
     this
+}
+
+- (id)initWithBytesNoCopy:(MutPtr<u8>)bytes
+                   length:(NSUInteger)len
+                 encoding:(NSStringEncoding)encoding
+             freeWhenDone:(bool)_free_when_done {
+    // We copy the bytes, so the guest buffer is simply leaked if
+    // freeWhenDone was set; that is preferable to freeing memory the
+    // guest may still reference.
+    msg![env; this initWithBytes:(bytes.cast_const()) length:len encoding:encoding]
 }
 
 - (id)initWithCharacters:(ConstPtr<unichar>)characters length:(NSUInteger)len {

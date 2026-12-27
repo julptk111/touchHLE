@@ -129,6 +129,10 @@ pub const CLASSES: ClassExports = objc_classes! {
     todo_objc_setter!(this, color);
 }
 
+- (())setContentView:(id)view {
+    todo_objc_setter!(this, view);
+}
+
 - (())setScalingMode:(MPMovieScalingMode)mode {
     todo_objc_setter!(this, mode);
 }

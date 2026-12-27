@@ -408,6 +408,10 @@ pub const CLASSES: ClassExports = objc_classes! {
     file_attributes_common(env, guest_path)
 }
 
+- (id)fileSystemAttributesAtPath:(id)path {
+    msg![env; this attributesOfFileSystemForPath:path error:(MutPtr::null())]
+}
+
 - (id)attributesOfFileSystemForPath:(id)_path
                               error:(MutPtr<id>)error {
     // TODO: other attributes

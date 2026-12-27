@@ -75,6 +75,10 @@ pub const CLASSES: ClassExports = objc_classes! {
     todo_objc_setter!(this, enabled);
 }
 
+- (())setCanCancelContentTouches:(bool)enabled {
+    todo_objc_setter!(this, enabled);
+}
+
 - (())setPagingEnabled:(bool)enabled {
     todo_objc_setter!(this, enabled);
 }

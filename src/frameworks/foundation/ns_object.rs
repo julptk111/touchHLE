@@ -137,6 +137,11 @@ pub const CLASSES: ClassExports = objc_classes! {
     env.objc.class_is_subclass_of(this_class, class)
 }
 
+- (bool)conformsToProtocol:(MutVoidPtr)_protocol {
+    // Protocol lists are not tracked yet (see objc/classes.rs TODO).
+    false
+}
+
 - (NSUInteger)hash {
     this.to_bits()
 }
