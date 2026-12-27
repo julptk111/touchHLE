@@ -829,6 +829,8 @@ pub const CLASSES: ClassExports = objc_classes! {
          options:(NSUInteger)_options
            range:(NSRange)range
   remainingRange:(MutPtr<NSRange>)remaining_range {
+    let range_location = range.location;
+    let range_length = range.length;
     let ranged: id = msg![env; this substringWithRange:range];
     let string = to_rust_string(env, ranged);
     let bytes: Vec<u8> = match encoding {
@@ -851,9 +853,9 @@ pub const CLASSES: ClassExports = objc_classes! {
     }
     if !remaining_range.is_null() {
         let remaining = if to_copy < bytes.len() {
-            NSRange { location: range.location, length: range.length }
+            NSRange { location: range_location, length: range_length }
         } else {
-            NSRange { location: range.location + range.length, length: 0 }
+            NSRange { location: range_location + range_length, length: 0 }
         };
         env.mem.write(remaining_range, remaining);
     }
