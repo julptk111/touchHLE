@@ -483,8 +483,17 @@ pub const CLASSES: ClassExports = objc_classes! {
         log_dbg!("[{:?} characterAtIndex:{:?}]: converted string to UTF-16", this, index);
     }
 
-    // TODO: raise exception instead of panicking?
-    utf16[index as usize]
+    // TODO: raise exception (NSRangeException) like the real thing
+    match utf16.get(index as usize) {
+        Some(&unit) => unit,
+        None => {
+            log!(
+                "Warning: characterAtIndex:{} out of range, returning 0. String: {:?}",
+                index as i32, String::from_utf16_lossy(utf16)
+            );
+            0
+        }
+    }
 }
 
 - (NSUInteger)lengthOfBytesUsingEncoding:(NSStringEncoding)encoding {
