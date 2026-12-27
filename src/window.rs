@@ -280,7 +280,7 @@ impl Window {
             attr.set_context_profile(sdl2::video::GLProfile::GLES);
 
             // Disable blocking of event loop when app is paused.
-            sdl2::hint::set("SDL_ANDROID_BLOCK_ON_PAUSE", "0");
+            sdl2::hint::set("SDL_ANDROID_BLOCK_ON_PAUSE", "1");
         }
 
         // Separate mouse and touch events
