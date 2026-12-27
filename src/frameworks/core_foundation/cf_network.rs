@@ -78,6 +78,15 @@ fn CFReadStreamRead(
 ) -> CFIndex {
     -1
 }
+fn CFReadStreamSetClient(
+    _env: &mut Environment,
+    _stream: CFTypeRef,
+    _events: u32,
+    _callback: MutVoidPtr,
+    _context: MutVoidPtr,
+) -> bool {
+    false
+}
 fn CFReadStreamScheduleWithRunLoop(
     _env: &mut Environment,
     _stream: CFTypeRef,
@@ -143,6 +152,7 @@ pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(CFReadStreamHasBytesAvailable(_)),
     export_c_func!(CFReadStreamOpen(_)),
     export_c_func!(CFReadStreamRead(_, _, _)),
+    export_c_func!(CFReadStreamSetClient(_, _, _, _)),
     export_c_func!(CFReadStreamScheduleWithRunLoop(_, _, _)),
     export_c_func!(CFWriteStreamCanAcceptBytes(_)),
     export_c_func!(CFWriteStreamClose(_)),

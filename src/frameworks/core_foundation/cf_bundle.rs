@@ -113,8 +113,16 @@ fn CFBundleCopyResourceURLForLocalization(
     resource_name: CFStringRef,
     resource_type: CFStringRef,
     sub_dir_name: CFStringRef,
-    _localization_name: CFStringRef,
+    localization_name: CFStringRef,
 ) -> CFURLRef {
+    if !localization_name.is_null() {
+        let lproj: id = msg![env; localization_name
+            stringByAppendingString:(ns_string::get_static_str(env, ".lproj"))];
+        let url = CFBundleCopyResourceURL(env, bundle, resource_name, resource_type, lproj);
+        if !url.is_null() {
+            return url;
+        }
+    }
     CFBundleCopyResourceURL(env, bundle, resource_name, resource_type, sub_dir_name)
 }
 

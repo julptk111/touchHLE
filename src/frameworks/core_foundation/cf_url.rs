@@ -198,12 +198,24 @@ fn CFURLCreateDataAndPropertiesFromResource(
     env: &mut Environment,
     allocator: CFAllocatorRef,
     url: CFURLRef,
-    _properties_to_return: CFURLRef,
     resource_data: MutPtr<CFURLRef>,
     properties: MutPtr<CFURLRef>,
+    _desired_properties: CFURLRef,
     error_code: MutPtr<i32>,
 ) -> bool {
     assert!(allocator == kCFAllocatorDefault || env.mem.read(allocator).is_system_default());
+    if url.is_null() {
+        if !resource_data.is_null() {
+            env.mem.write(resource_data, Ptr::null());
+        }
+        if !properties.is_null() {
+            env.mem.write(properties, Ptr::null());
+        }
+        if !error_code.is_null() {
+            env.mem.write(error_code, -12);
+        }
+        return false;
+    }
     let path: id = msg![env; url path];
     let data: id = msg_class![env; NSData dataWithContentsOfFile:path];
     if data.is_null() {
