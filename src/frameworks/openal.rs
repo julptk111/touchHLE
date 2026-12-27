@@ -123,13 +123,14 @@ fn alcOpenDevice(env: &mut Environment, devicename: ConstPtr<u8>) -> MutPtr<Gues
 
         let d_name = alcGetString(env, Ptr::null(), ALC_DEVICE_SPECIFIER);
         if strcmp(env, d_name, devicename) != 0 {
+            // Old games ask for e.g. "Generic Hardware" (the iPhone OS
+            // device name). Tolerate unknown names by opening the
+            // default device instead of failing all audio.
             log!(
-                "Unsupported device name {:?}, supported is {:?}. Returning NULL",
+                "Unsupported device name {:?}, supported is {:?}. Opening default device instead",
                 env.mem.cstr_at_utf8(devicename),
                 env.mem.cstr_at_utf8(d_name)
             );
-            env.mem.free(d_name.cast_mut().cast());
-            return Ptr::null();
         }
         env.mem.free(d_name.cast_mut().cast());
     }

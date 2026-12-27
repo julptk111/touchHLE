@@ -87,7 +87,9 @@ pub const CLASSES: ClassExports = objc_classes! {
 
 - (bool)parse {
     let data = env.objc.borrow::<NSXMLParserHostObject>(this).data;
-    assert_ne!(data, nil);
+    if data == nil {
+        return false;
+    }
     let bytes: ConstVoidPtr = msg![env; data bytes];
     let length: NSUInteger = msg![env; data length];
     log_dbg!("Parsing {:?}", env.mem.cstr_at_utf8(bytes.cast()));
@@ -104,7 +106,8 @@ pub const CLASSES: ClassExports = objc_classes! {
             Err(e) => {
                 // TODO: send parser:parseErrorOccurred: to delegate instead,
                 // after (!) other parsing delegate messages were sent
-                panic!("Error at position {}: {:?}", reader.error_position(), e)
+                log!("NSXMLParser error at position {}: {:?}", reader.error_position(), e);
+                return false;
             },
         }
     }

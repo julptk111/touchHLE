@@ -11,7 +11,7 @@ use crate::frameworks::core_graphics::cg_bitmap_context::CGBitmapContextDrawer;
 use crate::frameworks::core_graphics::{CGFloat, CGPoint, CGRect, CGSize};
 use crate::frameworks::foundation::ns_string::to_rust_string;
 use crate::frameworks::foundation::NSInteger;
-use crate::objc::{autorelease, id, msg, objc_classes, ClassExports, HostObject};
+use crate::objc::{autorelease, id, msg, objc_classes, retain, ClassExports, HostObject};
 use crate::Environment;
 use std::collections::HashMap;
 use std::ops::Range;
@@ -115,6 +115,7 @@ pub const CLASSES: ClassExports = objc_classes! {
         kind: FontKind::SansRegular,
     };
     let new = env.objc.alloc_object(this, Box::new(host_object), &mut env.mem);
+    retain(env, new);
     autorelease(env, new)
 }
 + (id)boldSystemFontOfSize:(CGFloat)size {
@@ -123,6 +124,7 @@ pub const CLASSES: ClassExports = objc_classes! {
         kind: FontKind::SansBold,
     };
     let new = env.objc.alloc_object(this, Box::new(host_object), &mut env.mem);
+    retain(env, new);
     autorelease(env, new)
 }
 + (id)italicSystemFontOfSize:(CGFloat)size {
@@ -131,6 +133,7 @@ pub const CLASSES: ClassExports = objc_classes! {
         kind: FontKind::SansItalic,
     };
     let new = env.objc.alloc_object(this, Box::new(host_object), &mut env.mem);
+    retain(env, new);
     autorelease(env, new)
 }
 + (id)fontWithName:(id)fontName // NSString*
@@ -144,6 +147,7 @@ pub const CLASSES: ClassExports = objc_classes! {
         size: fontSize,
     };
     let new = env.objc.alloc_object(this, Box::new(host_object), &mut env.mem);
+    retain(env, new);
     autorelease(env, new)
 }
 
@@ -152,6 +156,7 @@ pub const CLASSES: ClassExports = objc_classes! {
     let host_object = UIFontHostObject { size, kind };
     let class: id = msg![env; this class];
     let new = env.objc.alloc_object(class, Box::new(host_object), &mut env.mem);
+    retain(env, new);
     autorelease(env, new)
 }
 

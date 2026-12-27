@@ -100,13 +100,11 @@ pub const CLASSES: ClassExports = objc_classes! {
 
 - (id)initWithBytesNoCopy:(MutVoidPtr)bytes
                    length:(NSUInteger)length
-             freeWhenDone:(bool)free_when_done {
-    let host_object = env.objc.borrow_mut::<NSDataHostObject>(this);
-    assert!(host_object.bytes.is_null() && host_object.length == 0);
-    host_object.bytes = bytes;
-    host_object.length = length;
-    host_object.free_when_done = free_when_done;
-    this
+             freeWhenDone:(bool)_free_when_done {
+    // Copy the bytes: callers may point at stack buffers, and borrowing
+    // the pointer would leave the data dangling. The guest buffer is
+    // leaked if freeWhenDone was set.
+    msg![env; this initWithBytes:(bytes.cast_const()) length:length]
 }
 
 - (id)initWithBytes:(ConstVoidPtr)bytes

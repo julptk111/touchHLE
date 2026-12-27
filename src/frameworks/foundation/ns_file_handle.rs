@@ -10,7 +10,7 @@ use super::ns_string;
 use super::NSUInteger;
 use crate::libc::posix_io;
 use crate::mem::{ConstPtr, ConstVoidPtr};
-use crate::objc::{autorelease, id, nil, objc_classes, ClassExports, HostObject};
+use crate::objc::{autorelease, id, nil, objc_classes, retain, ClassExports, HostObject};
 use crate::{msg, msg_class};
 
 struct NSFileHandleHostObject {
@@ -34,6 +34,7 @@ pub const CLASSES: ClassExports = objc_classes! {
                 fd
             });
             let new = env.objc.alloc_object(this, host_object, &mut env.mem);
+            retain(env, new);
             autorelease(env, new)
         },
     }
@@ -49,6 +50,7 @@ pub const CLASSES: ClassExports = objc_classes! {
                 fd
             });
             let new = env.objc.alloc_object(this, host_object, &mut env.mem);
+            retain(env, new);
             autorelease(env, new)
         },
     }
@@ -64,6 +66,7 @@ pub const CLASSES: ClassExports = objc_classes! {
                 fd
             });
             let new = env.objc.alloc_object(this, host_object, &mut env.mem);
+            retain(env, new);
             autorelease(env, new)
         },
     }
