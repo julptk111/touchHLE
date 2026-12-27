@@ -63,8 +63,17 @@ pub const CONSTANTS: ConstantExports = &[
     ),
 ];
 
+fn CFRunLoopRemoveTimer(
+    _env: &mut Environment,
+    _run_loop: CFRunLoopRef,
+    _timer: super::CFTypeRef,
+    _mode: CFRunLoopMode,
+) {
+}
+
 pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(CFRunLoopGetCurrent()),
     export_c_func!(CFRunLoopGetMain()),
     export_c_func!(CFRunLoopRunInMode(_, _, _)),
+    export_c_func!(CFRunLoopRemoveTimer(_, _, _)),
 ];

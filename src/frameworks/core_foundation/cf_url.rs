@@ -194,6 +194,43 @@ fn CFURLHasDirectoryPath(env: &mut Environment, url: CFURLRef) -> bool {
         || msg![env; last isEqual:(get_static_str(env, ".."))]
 }
 
+fn CFURLCreateDataAndPropertiesFromResource(
+    env: &mut Environment,
+    allocator: CFAllocatorRef,
+    url: CFURLRef,
+    _properties_to_return: CFURLRef,
+    resource_data: MutPtr<CFURLRef>,
+    properties: MutPtr<CFURLRef>,
+    error_code: MutPtr<i32>,
+) -> bool {
+    assert!(allocator == kCFAllocatorDefault || env.mem.read(allocator).is_system_default());
+    let path: id = msg![env; url path];
+    let data: id = msg_class![env; NSData dataWithContentsOfFile:path];
+    if data.is_null() {
+        if !resource_data.is_null() {
+            env.mem.write(resource_data, Ptr::null());
+        }
+        if !properties.is_null() {
+            env.mem.write(properties, Ptr::null());
+        }
+        if !error_code.is_null() {
+            env.mem.write(error_code, -12);
+        }
+        return false;
+    }
+    let data: id = msg![env; data retain];
+    if !resource_data.is_null() {
+        env.mem.write(resource_data, data);
+    }
+    if !properties.is_null() {
+        env.mem.write(properties, Ptr::null());
+    }
+    if !error_code.is_null() {
+        env.mem.write(error_code, 0);
+    }
+    true
+}
+
 pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(CFURLGetFileSystemRepresentation(_, _, _, _)),
     export_c_func!(CFURLCreateFromFileSystemRepresentation(_, _, _, _)),
@@ -205,4 +242,5 @@ pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(CFURLCreateCopyAppendingPathComponent(_, _, _, _)),
     export_c_func!(CFURLCreateCopyDeletingLastPathComponent(_, _)),
     export_c_func!(CFURLHasDirectoryPath(_)),
+    export_c_func!(CFURLCreateDataAndPropertiesFromResource(_, _, _, _, _, _)),
 ];

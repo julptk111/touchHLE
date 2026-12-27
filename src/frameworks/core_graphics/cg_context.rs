@@ -21,6 +21,7 @@ use crate::dyld::{export_c_func, FunctionExports};
 use crate::frameworks::core_foundation::{CFRelease, CFRetain, CFTypeRef};
 use crate::frameworks::uikit;
 use crate::mem::{ConstPtr, GuestUSize};
+use crate::font::Font;
 use crate::objc::{objc_classes, ClassExports, HostObject};
 use crate::Environment;
 
@@ -428,6 +429,95 @@ fn CGContextShowGlyphsAtPositions(
     }
 }
 
+fn CGContextFillEllipseInRect(env: &mut Environment, context: CGContextRef, rect: CGRect) {
+    let rows = rect.size.height.ceil() as i32;
+    if rows <= 0 || rect.size.width <= 0.0 {
+        return;
+    }
+    for row in 0..rows {
+        let y = rect.origin.y + row as CGFloat;
+        let dy = ((y + 0.5) - (rect.origin.y + rect.size.height / 2.0))
+            / (rect.size.height / 2.0);
+        if dy.abs() >= 1.0 {
+            continue;
+        }
+        let half = rect.size.width / 2.0 * (1.0 - dy * dy).sqrt();
+        let strip = CGRect {
+            origin: CGPoint {
+                x: rect.origin.x + rect.size.width / 2.0 - half,
+                y,
+            },
+            size: CGSize {
+                width: half * 2.0,
+                height: 1.0,
+            },
+        };
+        cg_bitmap_context::fill_rect(env, context, strip, false);
+    }
+}
+
+fn CGContextSelectFont(
+    env: &mut Environment,
+    context: CGContextRef,
+    _name: ConstPtr<u8>,
+    size: CGFloat,
+    _encoding: i32,
+) {
+    env.objc.borrow_mut::<CGContextHostObject>(context).font_size = size;
+    if env.objc.borrow::<CGContextHostObject>(context).font.is_null() {
+        let host_obj = Box::new(CGFontHostObject {
+            font: Font::sans_regular(),
+        });
+        let class = env.objc.get_known_class("_touchHLE_CGFont", &mut env.mem);
+        let font = env.objc.alloc_object(class, host_obj, &mut env.mem);
+        env.objc.borrow_mut::<CGContextHostObject>(context).font = font;
+    }
+}
+
+fn CGContextSetCharacterSpacing(
+    _env: &mut Environment,
+    _context: CGContextRef,
+    _spacing: CGFloat,
+) {
+}
+
+fn CGContextShowTextAtPoint(
+    env: &mut Environment,
+    context: CGContextRef,
+    x: CGFloat,
+    y: CGFloat,
+    text: ConstPtr<u8>,
+    length: GuestUSize,
+) {
+    let font_ref = env.objc.borrow::<CGContextHostObject>(context).font;
+    if font_ref.is_null() {
+        return;
+    }
+    let font_size = env.objc.borrow::<CGContextHostObject>(context).font_size;
+    let text_transform = env
+        .objc
+        .borrow::<CGContextHostObject>(context)
+        .text_transform
+        .unwrap_or(CGAffineTransformIdentity);
+    let bytes: Vec<u8> = (0..length).map(|i| env.mem.read(text + i)).collect();
+    let font = &env.objc.borrow::<CGFontHostObject>(font_ref).font;
+    let glyph_ids: Vec<_> = bytes
+        .iter()
+        .map(|b| font.glyph_id_for_char(*b as u16))
+        .collect();
+    let mut drawer = CGBitmapContextDrawer::new(&env.objc, &mut env.mem, context);
+    let fill_color = drawer.rgb_fill_color();
+    font.draw_glyphs(font_size, glyph_ids, (x, y), text_transform, |raster_glyph| {
+        uikit::ui_font::draw_font_glyph(
+            &mut drawer,
+            raster_glyph,
+            fill_color,
+            None,
+            None,
+        )
+    });
+}
+
 pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(CGContextRetain(_)),
     export_c_func!(CGContextRelease(_)),
@@ -459,4 +549,8 @@ pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(CGContextSetTextMatrix(_, _)),
     export_c_func!(CGContextShowGlyphsAtPoint(_, _, _, _, _)),
     export_c_func!(CGContextShowGlyphsAtPositions(_, _, _, _)),
+    export_c_func!(CGContextFillEllipseInRect(_, _)),
+    export_c_func!(CGContextSelectFont(_, _, _, _)),
+    export_c_func!(CGContextSetCharacterSpacing(_, _)),
+    export_c_func!(CGContextShowTextAtPoint(_, _, _, _, _)),
 ];
