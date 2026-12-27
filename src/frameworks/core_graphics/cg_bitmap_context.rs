@@ -37,6 +37,11 @@ pub(super) struct CGBitmapContextData {
     bytes_per_row: GuestUSize,
     color_space: &'static str,
     alpha_info: CGImageAlphaInfo,
+    /// Set when the guest takes the raw pixel pointer via
+    /// CGBitmapContextGetData. Such guests write pixels assuming the
+    /// iPhone framebuffer layout (BGRA, opposite row order to ours),
+    /// so composition must flip rows and swap R/B for them.
+    pub(super) data_accessed_by_guest: bool,
 }
 
 pub fn CGBitmapContextCreate(
@@ -91,6 +96,7 @@ pub fn CGBitmapContextCreate(
             bytes_per_row,
             color_space,
             alpha_info: bitmap_info & kCGBitmapAlphaInfoMask,
+            data_accessed_by_guest: false,
         }),
         // TODO: is this the correct default?
         rgb_fill_color: (0.0, 0.0, 0.0, 0.0),
@@ -109,8 +115,9 @@ pub fn CGBitmapContextCreate(
 }
 
 fn CGBitmapContextGetData(env: &mut Environment, context: CGContextRef) -> MutVoidPtr {
-    let host_obj = env.objc.borrow::<CGContextHostObject>(context);
-    let CGContextSubclass::CGBitmapContext(bitmap_data) = host_obj.subclass;
+    let host_obj = env.objc.borrow_mut::<CGContextHostObject>(context);
+    let CGContextSubclass::CGBitmapContext(bitmap_data) = &mut host_obj.subclass;
+    bitmap_data.data_accessed_by_guest = true;
     bitmap_data.data
 }
 
@@ -703,10 +710,18 @@ pub(super) fn draw_image(
 /// Shortcut for [crate::frameworks::core_animation::composition]. This is a
 /// workaround for not having a `&mut Environment` that should eventually be
 /// removed somehow (TODO).
-pub fn get_data(objc: &ObjC, context: CGContextRef) -> (GuestUSize, GuestUSize, MutVoidPtr) {
+pub fn get_data(
+    objc: &ObjC,
+    context: CGContextRef,
+) -> (GuestUSize, GuestUSize, MutVoidPtr, bool) {
     let host_obj = objc.borrow::<CGContextHostObject>(context);
     let CGContextSubclass::CGBitmapContext(bitmap_data) = host_obj.subclass;
-    (bitmap_data.width, bitmap_data.height, bitmap_data.data)
+    (
+        bitmap_data.width,
+        bitmap_data.height,
+        bitmap_data.data,
+        bitmap_data.data_accessed_by_guest,
+    )
 }
 
 pub const FUNCTIONS: FunctionExports = &[

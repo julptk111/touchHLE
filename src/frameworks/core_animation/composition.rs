@@ -574,10 +574,31 @@ unsafe fn composite_layer_recursive(
         } else if let Some(cg_context) = host_obj.cg_context {
             // Make sure this is in sync with the code in ca_layer.rs that
             // sets up the context!
-            let (width, height, data) = cg_bitmap_context::get_data(&env.objc, cg_context);
+            let (width, height, data, raw_guest_writes) =
+                cg_bitmap_context::get_data(&env.objc, cg_context);
             let size = width * height * 4;
             let pixels = env.mem.bytes_at(data.cast(), size);
-            upload_rgba8_pixels(gles.as_mut(), pixels, (width, height));
+            if raw_guest_writes {
+                // Guest wrote raw pixels assuming the iPhone
+                // framebuffer layout: BGRA byte order and the
+                // opposite row order. Convert to our RGBA layout.
+                let row = (width * 4) as usize;
+                let mut converted = vec![0u8; size as usize];
+                for y in 0..height as usize {
+                    let src = &pixels[y * row..(y + 1) * row];
+                    let dst_y = height as usize - 1 - y;
+                    let dst = &mut converted[dst_y * row..(dst_y + 1) * row];
+                    for (s, d) in src.chunks_exact(4).zip(dst.chunks_exact_mut(4)) {
+                        d[0] = s[2];
+                        d[1] = s[1];
+                        d[2] = s[0];
+                        d[3] = s[3];
+                    }
+                }
+                upload_rgba8_pixels(gles.as_mut(), &converted, (width, height));
+            } else {
+                upload_rgba8_pixels(gles.as_mut(), pixels, (width, height));
+            }
         }
     }
 
