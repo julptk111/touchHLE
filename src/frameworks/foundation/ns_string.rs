@@ -30,7 +30,7 @@ use crate::objc::{
     HostObject, NSZonePtr, ObjC,
 };
 use crate::{fs, Environment};
-use encoding_rs::{SHIFT_JIS, WINDOWS_1252};
+use encoding_rs::{EUC_KR, SHIFT_JIS, WINDOWS_1252};
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::io::Write;
@@ -48,6 +48,7 @@ pub const NSMacOSRomanStringEncoding: NSUInteger = 30;
 pub const NSUTF16StringEncoding: NSUInteger = NSUnicodeStringEncoding;
 pub const NSUTF16BigEndianStringEncoding: NSUInteger = 0x90000100;
 pub const NSUTF16LittleEndianStringEncoding: NSUInteger = 0x94000100;
+pub const NSKoreanEUCStringEncoding: NSUInteger = 0x80000422;
 
 pub type NSStringCompareOptions = NSUInteger;
 pub const NSCaseInsensitiveSearch: NSUInteger = 1;
@@ -133,6 +134,13 @@ impl StringHostObject {
                 assert_eq!(encoding_used, SHIFT_JIS);
                 assert!(!had_errors);
                 log_dbg!("ShiftJIS decoded {:?}", cow);
+                StringHostObject::Utf8(Cow::Owned(cow.to_string()))
+            }
+            NSKoreanEUCStringEncoding => {
+                let (cow, encoding_used, had_errors) = EUC_KR.decode(&bytes);
+                assert_eq!(encoding_used, EUC_KR);
+                assert!(!had_errors);
+                log_dbg!("EUC-KR decoded {:?}", cow);
                 StringHostObject::Utf8(Cow::Owned(cow.to_string()))
             }
             NSUTF16StringEncoding
@@ -876,11 +884,23 @@ pub const CLASSES: ClassExports = objc_classes! {
         NSUTF8StringEncoding => {
             string.as_bytes().to_vec()
         },
+        NSKoreanEUCStringEncoding => {
+            let (cow, encoding_used, had_errors) = EUC_KR.encode(&string);
+            assert_eq!(encoding_used, EUC_KR);
+            assert!(!had_errors);
+            cow.into_owned()
+        },
+        NSShiftJISStringEncoding => {
+            let (cow, encoding_used, had_errors) = SHIFT_JIS.encode(&string);
+            assert_eq!(encoding_used, SHIFT_JIS);
+            assert!(!had_errors);
+            cow.into_owned()
+        },
         NSUTF16LittleEndianStringEncoding => string.encode_utf16().flat_map(u16::to_le_bytes).collect(),
         _ => unimplemented!("{}", encoding),
     };
     let null_size: GuestUSize = match encoding {
-        NSUTF8StringEncoding | NSASCIIStringEncoding | NSMacOSRomanStringEncoding | NSISOLatin1StringEncoding => 1,
+        NSUTF8StringEncoding | NSASCIIStringEncoding | NSMacOSRomanStringEncoding | NSISOLatin1StringEncoding | NSKoreanEUCStringEncoding | NSShiftJISStringEncoding => 1,
         NSUTF16LittleEndianStringEncoding => 2,
         _ => unimplemented!()
     };
@@ -2098,16 +2118,24 @@ pub fn get_bytes_buffer_inner(
             || encoding == NSASCIIStringEncoding
             || encoding == NSMacOSRomanStringEncoding
             || encoding == NSISOLatin1StringEncoding
+            || encoding == NSKoreanEUCStringEncoding
+            || encoding == NSShiftJISStringEncoding
     );
 
-    let src = to_rust_string(env, str);
+    let src_string = to_rust_string(env, str);
+    let src_bytes: Vec<u8> = match encoding {
+        NSKoreanEUCStringEncoding => EUC_KR.encode(&src_string).0.into_owned(),
+        NSShiftJISStringEncoding => SHIFT_JIS.encode(&src_string).0.into_owned(),
+        _ => src_string.as_bytes().to_vec(),
+    };
+    let src = &src_bytes;
     if encoding == NSASCIIStringEncoding
         || encoding == NSMacOSRomanStringEncoding
         || encoding == NSISOLatin1StringEncoding
     {
         // TODO: properly support Mac OS Roman and ISO Latin 1 encoding.
         // The first 128 characters are identical to the ASCII
-        assert!(src.as_bytes().iter().all(|byte| byte.is_ascii()));
+        assert!(src.iter().all(|byte| byte.is_ascii()));
     }
     let dest = env.mem.bytes_at_mut(buffer, buffer_size);
     let src_len = if include_null_terminator {
@@ -2120,9 +2148,9 @@ pub fn get_bytes_buffer_inner(
     }
 
     let iter: Box<dyn Iterator<Item = &u8>> = if include_null_terminator {
-        Box::new(src.as_bytes().iter().chain(b"\0".iter()))
+        Box::new(src.iter().chain(b"\0".iter()))
     } else {
-        Box::new(src.as_bytes().iter())
+        Box::new(src.iter())
     };
     for (i, &byte) in iter.enumerate() {
         dest[i] = byte;
