@@ -63,6 +63,8 @@ const C_STRING_FRIENDLY_ENCODINGS: &[NSStringEncoding] = &[
     NSWindowsCP1252StringEncoding,
     NSMacOSRomanStringEncoding,
     NSISOLatin1StringEncoding,
+    NSKoreanEUCStringEncoding,
+    NSShiftJISStringEncoding,
 ];
 
 pub const NSMaximumStringLength: NSUInteger = (i32::MAX - 1) as _;
@@ -505,13 +507,21 @@ pub const CLASSES: ClassExports = objc_classes! {
 }
 
 - (NSUInteger)lengthOfBytesUsingEncoding:(NSStringEncoding)encoding {
-    if C_STRING_FRIENDLY_ENCODINGS.contains(&encoding) {
-        let string = to_rust_string(env, this);
-        assert!(string.as_bytes().iter().all(|byte| byte.is_ascii())); // TODO
-        string.len().try_into().unwrap()
-    } else {
-        unimplemented!("lengthOfBytesUsingEncoding: {}", encoding)
-    }
+    let string = to_rust_string(env, this);
+    let len = match encoding {
+        NSKoreanEUCStringEncoding => EUC_KR.encode(&string).0.len(),
+        NSShiftJISStringEncoding => SHIFT_JIS.encode(&string).0.len(),
+        NSUTF8StringEncoding => string.len(),
+        NSUTF16StringEncoding
+        | NSUTF16BigEndianStringEncoding
+        | NSUTF16LittleEndianStringEncoding => string.encode_utf16().count() * 2,
+        _ if C_STRING_FRIENDLY_ENCODINGS.contains(&encoding) => {
+            assert!(string.as_bytes().iter().all(|byte| byte.is_ascii())); // TODO
+            string.len()
+        }
+        _ => unimplemented!("lengthOfBytesUsingEncoding: {}", encoding),
+    };
+    len.try_into().unwrap()
 }
 
 - (NSRange)rangeOfString:(id)search_string {
